@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build trimmed VoodooGPIO (IceLake-LP only)
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Checkout MacKernelSDK
+        uses: actions/checkout@v4
+        with:
+          repository: acidanthera/MacKernelSDK
+          path: MacKernelSDK
+
+      # 工程里写的是 $(PROJECT_DIR)/../../MacKernelSDK，需要放到 workspace 的上一级
+      - name: Link MacKernelSDK
+        run: ln -sfn "$GITHUB_WORKSPACE/MacKernelSDK" "$GITHUB_WORKSPACE/../MacKernelSDK"
+
+      - name: Build Release
+        run: |
+          xcodebuild -project VoodooGPIO.xcodeproj -target VoodooGPIO \
+            -configuration Release SYMROOT="$PWD/build" \
+            ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO
+
+      - name: Verify classes
+        run: |
+          echo "=== 产物里的芯片组类 ==="
+          strings -a build/Release/VoodooGPIO.kext/Contents/MacOS/VoodooGPIO \
+            | grep -E "Loading GPIO Data for|^VoodooGPIO[A-Za-z]+$" | sort -u
+
+      - name: Package
+        run: |
+          cd build/Release
+          zip -qry VoodooGPIO-trimmed.zip VoodooGPIO.kext
+          ls -l
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VoodooGPIO-trimmed
+          path: build/Release/VoodooGPIO-trimmed.zip
