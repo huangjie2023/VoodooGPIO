@@ -18,9 +18,12 @@ jobs:
           repository: acidanthera/MacKernelSDK
           path: MacKernelSDK
 
-      # 工程里写的是 $(PROJECT_DIR)/../../MacKernelSDK，需要放到 workspace 的上一级
+      # 工程里写的是 $(PROJECT_DIR)/../../MacKernelSDK；
+      # 该工程原本位于 VoodooI2C/Dependencies/VoodooGPIO，独立克隆后上两级是 $GITHUB_WORKSPACE/../..
       - name: Link MacKernelSDK
-        run: ln -sfn "$GITHUB_WORKSPACE/MacKernelSDK" "$GITHUB_WORKSPACE/../MacKernelSDK"
+        run: |
+          ln -sfn "$GITHUB_WORKSPACE/MacKernelSDK" "$GITHUB_WORKSPACE/../../MacKernelSDK"
+          ls -l "$GITHUB_WORKSPACE/../../MacKernelSDK/Headers" | head -3
 
       - name: Build Release
         run: |
