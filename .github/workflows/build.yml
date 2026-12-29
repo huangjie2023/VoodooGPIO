@@ -6,7 +6,7 @@ on:
 
 jobs:
   build:
-    name: Build trimmed VoodooGPIO (IceLake-LP only)
+    name: Build trimmed VoodooGPIO (IceLake-LP only, NoLog)
     runs-on: macos-latest
     steps:
       - name: Checkout
@@ -18,12 +18,13 @@ jobs:
           repository: acidanthera/MacKernelSDK
           path: MacKernelSDK
 
-      # 工程里写的是 $(PROJECT_DIR)/../../MacKernelSDK；
-      # 该工程原本位于 VoodooI2C/Dependencies/VoodooGPIO，独立克隆后上两级是 $GITHUB_WORKSPACE/../..
       - name: Link MacKernelSDK
         run: |
           ln -sfn "$GITHUB_WORKSPACE/MacKernelSDK" "$GITHUB_WORKSPACE/../../MacKernelSDK"
           ls -l "$GITHUB_WORKSPACE/../../MacKernelSDK/Headers" | head -3
+
+      - name: Strip all IOLog calls
+        run: python3 strip_logs.py "VoodooGPIO/VoodooGPIO"
 
       - name: Build Release
         run: |
@@ -31,11 +32,10 @@ jobs:
             -configuration Release SYMROOT="$PWD/build" \
             ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO
 
-      - name: Verify classes
+      - name: Verify no logging
         run: |
-          echo "=== 产物里的芯片组类 ==="
-          strings -a build/Release/VoodooGPIO.kext/Contents/MacOS/VoodooGPIO \
-            | grep -E "Loading GPIO Data for|^VoodooGPIO[A-Za-z]+$" | sort -u
+          echo "IOLog symbols: $(nm -u build/Release/VoodooGPIO.kext/Contents/MacOS/VoodooGPIO | grep -c IOLog || true)"
+          strings -a build/Release/VoodooGPIO.kext/Contents/MacOS/VoodooGPIO | grep -E "Loading GPIO Data for|VoodooGPIO Init!" || echo "no log strings"
 
       - name: Package
         run: |
